@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>StreamTV — Vercel</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-2: #1a2436;
+      --accent: #ff6b00;
+      --accent-2: #ff8c38;
+      --text: #f3f6fb;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.08);
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 15, 23, 0.9);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none;
+      color: #fff;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .player-box {
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      position: relative;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input, select {
+      flex: 1;
+      min-width: 180px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .status {
+      font-size: 12.5px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+
+    .channels {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .ch-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: right;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ch-card.active {
+      border-color: var(--accent);
+      background: rgba(255, 107, 0, 0.14);
+    }
+
+    .ch-name {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .ch-group {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>StreamTV</span>
+    </div>
+    <button class="btn" id="toggleSettingsBtn" type="button">إعدادات الرابط</button>
+  </header>
+
+  <main class="container">
+    <div class="player-box">
+      <video id="videoPlayer" controls playsinline webkit-playsinline preload="metadata"></video>
+    </div>
+
+    <section class="panel" id="settingsPanel">
+      <div class="row">
+        <input id="playlistUrlInput" type="url" dir="ltr" placeholder="https://example.com/playlist.m3u8 أو رابط M3U" />
+        <button class="btn btn-primary" id="loadBtn" type="button">تحميل</button>
+      </div>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;">
+          <input id="useProxyCheckbox" type="checkbox" checked style="min-width:auto;width:16px;height:16px;" />
+          <span>استخدام بروكسي Vercel (/api/stream)</span>
+        </label>
+        <input id="searchInput" type="search" placeholder="ابحث عن قناة..." />
+      </div>
+      <div class="status" id="statusText">أدخل رابط بث مباشر (.m3u8) أو قائمة تشغيل (.m3u) للبدء.</div>
+    </section>
+
+    <section class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center;">
+        <strong id="channelsCount">القنوات (0)</strong>
+        <select id="groupSelect" style="max-width:220px;">
+          <option value="__ALL__">كل المجموعات</option>
+        </select>
+      </div>
+      <div class="channels" id="channelsList"></div>
+    </section>
+  </main>
+
+  <script>
+    const PROXY_ENDPOINT = "/api/stream?url=";
+    const STORAGE_KEY_URL = "streamtv_vercel_last_url";
+    const STORAGE_KEY_PROXY = "streamtv_vercel_use_proxy";
+
+    const video = document.getElementById("videoPlayer");
+    const playlistUrlInput = document.getElementById("playlistUrlInput");
+    const useProxyCheckbox = document.getElementById("useProxyCheckbox");
+    const loadBtn = document.getElementById("loadBtn");
+    const statusText = document.getElementById("statusText");
+    const channelsList = document.getElementById("channelsList");
+    const channelsCount = document.getElementById("channelsCount");
+    const groupSelect = document.getElementById("groupSelect");
+    const searchInput = document.getElementById("searchInput");
+    const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
+    const settingsPanel = document.getElementById("settingsPanel");
+
+    let hlsInstance = null;
+    let allChannels = [];
+    let activeChannelUrl = "";
+
+    function setStatus(msg, type = "") {
+      statusText.textContent = msg;
+      statusText.className = "status" + (type ? " " + type : "");
+    }
+
+    function proxify(rawUrl) {
+      if (!rawUrl) return "";
+      if (!useProxyCheckbox.checked) return rawUrl;
+      if (rawUrl.startsWith(PROXY_ENDPOINT)) return rawUrl;
+      return PROXY_ENDPOINT + encodeURIComponent(rawUrl);
+    }
+
+    function destroyHls() {
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+    }
+
+    function playStream(rawUrl, title = "بث مباشر") {
+      if (!rawUrl) return;
+      activeChannelUrl = rawUrl;
+      renderChannels();
+
+      const playableUrl = proxify(rawUrl);
+      destroyHls();
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+
+      const isHls = /\.m3u8($|\?)/i.test(rawUrl) || playableUrl.includes("/api/stream");
+
+      if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = playableUrl;
+        video.play().catch(() => {});
+        setStatus("جاري تشغيل: " + title, "ok");
+        return;
+      }
+
+      if (window.Hls && window.Hls.isSupported() && isHls) {
+        hlsInstance = new window.Hls({
+          enableWorker: true,
+          lowLatencyMode: true,
+          xhrSetup: function (xhr, url) {
+            if (useProxyCheckbox.checked && !url.includes(PROXY_ENDPOINT) && /^https?:\/\//i.test(url)) {
+              xhr.open("GET", PROXY_ENDPOINT + encodeURIComponent(url), true);
+            }
+          }
+        });
+        hlsInstance.loadSource(playableUrl);
+        hlsInstance.attachMedia(video);
+        hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, function () {
+          video.play().catch(() => {});
+          setStatus("جاري تشغيل: " + title, "ok");
+        });
+        hlsInstance.on(window.Hls.Events.ERROR, function (_, data) {
+          if (data && data.fatal) {
+            setStatus("تعذر تشغيل القناة عبر HLS. جرّب تبديل وضع البروكسي.", "err");
+          }
+        });
+      } else {
+        video.src = playableUrl;
+        video.play().catch(() => {});
+        setStatus("جاري تشغيل: " + title, "ok");
+      }
+    }
+
+    function parseM3U(text) {
+      const lines = text.split(/\r?\n/);
+      const items = [];
+      let current = null;
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        if (line.startsWith("#EXTINF:")) {
+          const groupMatch = line.match(/group-title="([^"]*)"/i);
+          const commaIdx = line.indexOf(",");
+          const name = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : "قناة بدون اسم";
+          current = {
+            name: name || "قناة بدون اسم",
+            group: groupMatch && groupMatch[1] ? groupMatch[1].trim() : "عام",
+            url: ""
+          };
+        } else if (!line.startsWith("#")) {
+          if (current) {
+            current.url = line;
+            items.push(current);
+            current = null;
+          } else if (/^https?:\/\//i.test(line)) {
+            items.push({
+              name: "بث مباشر",
+              group: "عام",
+              url: line
+            });
+          }
+        }
+      }
+      return items;
+    }
+
+    function populateGroups() {
+      const groups = Array.from(new Set(allChannels.map((c) => c.group))).sort();
+      groupSelect.innerHTML = '<option value="__ALL__">كل المجموعات</option>';
+      for (const g of groups) {
+        const opt = document.createElement("option");
+        opt.value = g;
+        opt.textContent = g;
+        groupSelect.appendChild(opt);
+      }
+    }
+
+    function renderChannels() {
+      const selectedGroup = groupSelect.value;
+      const query = searchInput.value.trim().toLowerCase();
+
+      const filtered = allChannels.filter((ch) => {
+        const matchesGroup = selectedGroup === "__ALL__" || ch.group === selectedGroup;
+        const matchesQuery = !query || ch.name.toLowerCase().includes(query) || ch.group.toLowerCase().includes(query);
+        return matchesGroup && matchesQuery;
+      });
+
+      channelsCount.textContent = `القنوات (${filtered.length})`;
+      channelsList.innerHTML = "";
+
+      for (const ch of filtered) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "ch-card" + (ch.url === activeChannelUrl ? " active" : "");
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "ch-name";
+        nameEl.textContent = ch.name;
+
+        const groupEl = document.createElement("span");
+        groupEl.className = "ch-group";
+        groupEl.textContent = ch.group;
+
+        card.appendChild(nameEl);
+        card.appendChild(groupEl);
+        card.addEventListener("click", () => playStream(ch.url, ch.name));
+        channelsList.appendChild(card);
+      }
+    }
+
+    async function handleLoad() {
+      const rawUrl = playlistUrlInput.value.trim();
+      if (!rawUrl) {
+        setStatus("الرجاء إدخال رابط صحيح أولاً.", "err");
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY_URL, rawUrl);
+      localStorage.setItem(STORAGE_KEY_PROXY, useProxyCheckbox.checked ? "1" : "0");
+
+      if (/\.m3u8($|\?)/i.test(rawUrl) && !/\.m3u($|\?)/i.test(rawUrl)) {
+        allChannels = [{ name: "بث مباشر (M3U8)", group: "مباشر", url: rawUrl }];
+        populateGroups();
+        renderChannels();
+        playStream(rawUrl, "بث مباشر (M3U8)");
+        return;
+      }
+
+      setStatus("جاري جلب قائمة التشغيل...");
+      try {
+        const fetchUrl = proxify(rawUrl);
+        const res = await fetch(fetchUrl);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const text = await res.text();
+        const parsed = parseM3U(text);
+
+        if (!parsed.length) {
+          allChannels = [{ name: "بث مباشر", group: "عام", url: rawUrl }];
+          populateGroups();
+          renderChannels();
+          playStream(rawUrl, "بث مباشر");
+          return;
+        }
+
+        allChannels = parsed;
+        populateGroups();
+        renderChannels();
+        setStatus(`تم تحميل ${parsed.length} قناة بنجاح.`, "ok");
+      } catch (err) {
+        setStatus("تعذر تحميل القائمة: " + (err?.message || "خطأ في الشبكة"), "err");
+      }
+    }
+
+    loadBtn.addEventListener("click", handleLoad);
+    groupSelect.addEventListener("change", renderChannels);
+    searchInput.addEventListener("input", renderChannels);
+    useProxyCheckbox.addEventListener("change", () => {
+      localStorage.setItem(STORAGE_KEY_PROXY, useProxyCheckbox.checked ? "1" : "0");
+      if (activeChannelUrl) playStream(activeChannelUrl, "إعادة تشغيل");
+    });
+
+    toggleSettingsBtn.addEventListener("click", () => {
+      settingsPanel.classList.toggle("hidden");
+    });
+
+    const savedUrl = localStorage.getItem(STORAGE_KEY_URL);
+    const savedProxy = localStorage.getItem(STORAGE_KEY_PROXY);
+    if (savedUrl) playlistUrlInput.value = savedUrl;
+    if (savedProxy !== null) useProxyCheckbox.checked = savedProxy === "1";
+  </script>
+</body>
+</html>
