@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -38,7 +38,7 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(11, 15, 23, 0.9);
+      background: rgba(11, 15, 23, 0.92);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
@@ -68,11 +68,16 @@
       border: 1px solid var(--border);
       background: var(--card-2);
       color: var(--text);
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: 10px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
 
     .btn-primary {
@@ -82,7 +87,7 @@
     }
 
     .container {
-      max-width: 960px;
+      max-width: 980px;
       margin: 0 auto;
       padding: 14px;
       display: flex;
@@ -116,15 +121,39 @@
       gap: 10px;
     }
 
+    .tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 107, 0, 0.16);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
     .row {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
     }
 
     input, select {
       flex: 1;
-      min-width: 180px;
+      min-width: 160px;
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
@@ -194,7 +223,7 @@
       <span class="brand-dot"></span>
       <span>StreamTV</span>
     </div>
-    <button class="btn" id="toggleSettingsBtn" type="button">إعدادات الرابط</button>
+    <button class="btn" id="toggleSettingsBtn" type="button">إعدادات الاتصال</button>
   </header>
 
   <main class="container">
@@ -202,11 +231,39 @@
       <video id="videoPlayer" controls playsinline webkit-playsinline preload="metadata"></video>
     </div>
 
-    <section class="panel" id="settingsPanel">
-      <div class="row">
-        <input id="playlistUrlInput" type="url" dir="ltr" placeholder="https://example.com/playlist.m3u8 أو رابط M3U" />
-        <button class="btn btn-primary" id="loadBtn" type="button">تحميل</button>
+    <section class="panel">
+      <div class="row" style="justify-content:space-between;">
+        <strong id="nowPlayingTitle" style="font-size:14px;">لم يتم اختيار قناة بعد</strong>
+        <div class="row" style="gap:6px;">
+          <button class="btn" id="copyUrlBtn" type="button">نسخ الرابط</button>
+          <a class="btn" id="externalPlayBtn" href="#" target="_blank" rel="noopener noreferrer">فتح خارجي</a>
+        </div>
       </div>
+      <div class="status" id="statusText">اختر وضع M3U/رابط مباشر أو Xtream Codes ثم اضغط تحميل.</div>
+    </section>
+
+    <section class="panel" id="settingsPanel">
+      <div class="tabs">
+        <button class="tab-btn active" id="tabM3uBtn" type="button">M3U / رابط مباشر</button>
+        <button class="tab-btn" id="tabXtreamBtn" type="button">Xtream Codes</button>
+      </div>
+
+      <div id="m3uForm" class="row">
+        <input id="playlistUrlInput" type="url" dir="ltr" placeholder="https://example.com/playlist.m3u أو .m3u8" />
+        <button class="btn btn-primary" id="loadM3uBtn" type="button">تحميل</button>
+      </div>
+
+      <div id="xtreamForm" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="row">
+          <input id="xtreamHostInput" type="url" dir="ltr" placeholder="http://host:port" />
+        </div>
+        <div class="row">
+          <input id="xtreamUserInput" type="text" dir="ltr" placeholder="اسم المستخدم (Username)" />
+          <input id="xtreamPassInput" type="password" dir="ltr" placeholder="كلمة المرور (Password)" />
+          <button class="btn btn-primary" id="loadXtreamBtn" type="button">دخول وتحميل</button>
+        </div>
+      </div>
+
       <div class="row">
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;">
           <input id="useProxyCheckbox" type="checkbox" checked style="min-width:auto;width:16px;height:16px;" />
@@ -214,7 +271,6 @@
         </label>
         <input id="searchInput" type="search" placeholder="ابحث عن قناة..." />
       </div>
-      <div class="status" id="statusText">أدخل رابط بث مباشر (.m3u8) أو قائمة تشغيل (.m3u) للبدء.</div>
     </section>
 
     <section class="panel">
@@ -230,28 +286,84 @@
 
   <script>
     const PROXY_ENDPOINT = "/api/stream?url=";
-    const STORAGE_KEY_URL = "streamtv_vercel_last_url";
-    const STORAGE_KEY_PROXY = "streamtv_vercel_use_proxy";
+    const STORAGE_KEY = "streamtv_vercel_config_v2";
 
     const video = document.getElementById("videoPlayer");
+    const nowPlayingTitle = document.getElementById("nowPlayingTitle");
+    const copyUrlBtn = document.getElementById("copyUrlBtn");
+    const externalPlayBtn = document.getElementById("externalPlayBtn");
+
+    const tabM3uBtn = document.getElementById("tabM3uBtn");
+    const tabXtreamBtn = document.getElementById("tabXtreamBtn");
+    const m3uForm = document.getElementById("m3uForm");
+    const xtreamForm = document.getElementById("xtreamForm");
+
     const playlistUrlInput = document.getElementById("playlistUrlInput");
+    const loadM3uBtn = document.getElementById("loadM3uBtn");
+
+    const xtreamHostInput = document.getElementById("xtreamHostInput");
+    const xtreamUserInput = document.getElementById("xtreamUserInput");
+    const xtreamPassInput = document.getElementById("xtreamPassInput");
+    const loadXtreamBtn = document.getElementById("loadXtreamBtn");
+
     const useProxyCheckbox = document.getElementById("useProxyCheckbox");
-    const loadBtn = document.getElementById("loadBtn");
+    const searchInput = document.getElementById("searchInput");
     const statusText = document.getElementById("statusText");
     const channelsList = document.getElementById("channelsList");
     const channelsCount = document.getElementById("channelsCount");
     const groupSelect = document.getElementById("groupSelect");
-    const searchInput = document.getElementById("searchInput");
     const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
     const settingsPanel = document.getElementById("settingsPanel");
 
     let hlsInstance = null;
     let allChannels = [];
     let activeChannelUrl = "";
+    let activePlayableUrl = "";
 
     function setStatus(msg, type = "") {
       statusText.textContent = msg;
       statusText.className = "status" + (type ? " " + type : "");
+    }
+
+    function saveConfig() {
+      const data = {
+        mode: xtreamForm.classList.contains("hidden") ? "m3u" : "xtream",
+        playlistUrl: playlistUrlInput.value.trim(),
+        xtreamHost: xtreamHostInput.value.trim(),
+        xtreamUser: xtreamUserInput.value.trim(),
+        xtreamPass: xtreamPassInput.value,
+        useProxy: useProxyCheckbox.checked
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.playlistUrl) playlistUrlInput.value = data.playlistUrl;
+        if (data.xtreamHost) xtreamHostInput.value = data.xtreamHost;
+        if (data.xtreamUser) xtreamUserInput.value = data.xtreamUser;
+        if (data.xtreamPass) xtreamPassInput.value = data.xtreamPass;
+        if (typeof data.useProxy === "boolean") useProxyCheckbox.checked = data.useProxy;
+        if (data.mode === "xtream") switchTab("xtream");
+      } catch (_) {}
+    }
+
+    function switchTab(mode) {
+      if (mode === "xtream") {
+        tabXtreamBtn.classList.add("active");
+        tabM3uBtn.classList.remove("active");
+        xtreamForm.classList.remove("hidden");
+        m3uForm.classList.add("hidden");
+      } else {
+        tabM3uBtn.classList.add("active");
+        tabXtreamBtn.classList.remove("active");
+        m3uForm.classList.remove("hidden");
+        xtreamForm.classList.add("hidden");
+      }
+      saveConfig();
     }
 
     function proxify(rawUrl) {
@@ -271,18 +383,20 @@
     function playStream(rawUrl, title = "بث مباشر") {
       if (!rawUrl) return;
       activeChannelUrl = rawUrl;
+      activePlayableUrl = proxify(rawUrl);
+      nowPlayingTitle.textContent = title;
+      externalPlayBtn.href = activePlayableUrl;
       renderChannels();
 
-      const playableUrl = proxify(rawUrl);
       destroyHls();
       video.pause();
       video.removeAttribute("src");
       video.load();
 
-      const isHls = /\.m3u8($|\?)/i.test(rawUrl) || playableUrl.includes("/api/stream");
+      const isHls = /\.m3u8($|\?)/i.test(rawUrl) || activePlayableUrl.includes("/api/stream");
 
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = playableUrl;
+        video.src = activePlayableUrl;
         video.play().catch(() => {});
         setStatus("جاري تشغيل: " + title, "ok");
         return;
@@ -298,7 +412,7 @@
             }
           }
         });
-        hlsInstance.loadSource(playableUrl);
+        hlsInstance.loadSource(activePlayableUrl);
         hlsInstance.attachMedia(video);
         hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, function () {
           video.play().catch(() => {});
@@ -306,11 +420,11 @@
         });
         hlsInstance.on(window.Hls.Events.ERROR, function (_, data) {
           if (data && data.fatal) {
-            setStatus("تعذر تشغيل القناة عبر HLS. جرّب تبديل وضع البروكسي.", "err");
+            setStatus("تعذر تشغيل القناة عبر HLS. جرّب الفتح الخارجي أو تبديل البروكسي.", "err");
           }
         });
       } else {
-        video.src = playableUrl;
+        video.src = activePlayableUrl;
         video.play().catch(() => {});
         setStatus("جاري تشغيل: " + title, "ok");
       }
@@ -340,11 +454,7 @@
             items.push(current);
             current = null;
           } else if (/^https?:\/\//i.test(line)) {
-            items.push({
-              name: "بث مباشر",
-              group: "عام",
-              url: line
-            });
+            items.push({ name: "بث مباشر", group: "عام", url: line });
           }
         }
       }
@@ -395,15 +505,13 @@
       }
     }
 
-    async function handleLoad() {
-      const rawUrl = playlistUrlInput.value.trim();
+    async function loadPlaylistFromUrl(rawUrl) {
       if (!rawUrl) {
         setStatus("الرجاء إدخال رابط صحيح أولاً.", "err");
         return;
       }
 
-      localStorage.setItem(STORAGE_KEY_URL, rawUrl);
-      localStorage.setItem(STORAGE_KEY_PROXY, useProxyCheckbox.checked ? "1" : "0");
+      saveConfig();
 
       if (/\.m3u8($|\?)/i.test(rawUrl) && !/\.m3u($|\?)/i.test(rawUrl)) {
         allChannels = [{ name: "بث مباشر (M3U8)", group: "مباشر", url: rawUrl }];
@@ -415,8 +523,7 @@
 
       setStatus("جاري جلب قائمة التشغيل...");
       try {
-        const fetchUrl = proxify(rawUrl);
-        const res = await fetch(fetchUrl);
+        const res = await fetch(proxify(rawUrl));
         if (!res.ok) throw new Error("HTTP " + res.status);
         const text = await res.text();
         const parsed = parseM3U(text);
@@ -438,22 +545,96 @@
       }
     }
 
-    loadBtn.addEventListener("click", handleLoad);
+    async function handleLoadXtream() {
+      const host = xtreamHostInput.value.trim().replace(/\/+$/, "");
+      const user = xtreamUserInput.value.trim();
+      const pass = xtreamPassInput.value;
+
+      if (!host || !user || !pass) {
+        setStatus("يرجى إدخال الرابط واسم المستخدم وكلمة المرور لـ Xtream.", "err");
+        return;
+      }
+
+      saveConfig();
+      setStatus("جاري الاتصال بخادم Xtream وجلب القنوات...");
+
+      try {
+        const catsApi = `${host}/player_api.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&action=get_live_categories`;
+        const streamsApi = `${host}/player_api.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&action=get_live_streams`;
+
+        const [catsRes, streamsRes] = await Promise.all([
+          fetch(proxify(catsApi)),
+          fetch(proxify(streamsApi))
+        ]);
+
+        if (!streamsRes.ok) throw new Error("HTTP " + streamsRes.status);
+
+        const catsData = catsRes.ok ? await catsRes.json() : [];
+        const streamsData = await streamsRes.json();
+
+        const catMap = {};
+        if (Array.isArray(catsData)) {
+          for (const c of catsData) {
+            if (c && c.category_id) catMap[String(c.category_id)] = c.category_name || "عام";
+          }
+        }
+
+        if (!Array.isArray(streamsData) || !streamsData.length) {
+          throw new Error("لا توجد قنوات متاحة في هذا الحساب.");
+        }
+
+        allChannels = streamsData.map((s) => {
+          const streamId = s.stream_id;
+          const groupName = catMap[String(s.category_id)] || s.category_name || "مباشر";
+          const streamUrl = `${host}/live/${encodeURIComponent(user)}/${encodeURIComponent(pass)}/${streamId}.m3u8`;
+          return {
+            name: s.name || `قناة ${streamId}`,
+            group: groupName,
+            url: streamUrl
+          };
+        });
+
+        populateGroups();
+        renderChannels();
+        setStatus(`تم تحميل ${allChannels.length} قناة من Xtream بنجاح.`, "ok");
+      } catch (err) {
+        const fallbackM3u = `${host}/get.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&type=m3u_plus&output=ts`;
+        setStatus("تعذر جلب API مباشرة، جارٍ تجربة قائمة M3U البديلة...");
+        await loadPlaylistFromUrl(fallbackM3u);
+      }
+    }
+
+    copyUrlBtn.addEventListener("click", async () => {
+      const target = activePlayableUrl || activeChannelUrl || playlistUrlInput.value.trim();
+      if (!target) {
+        setStatus("لا يوجد رابط لنسخه حالياً.", "err");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(target);
+        setStatus("تم نسخ الرابط إلى الحافظة.", "ok");
+      } catch (_) {
+        setStatus("تعذر النسخ التلقائي على هذا المتصفح.", "err");
+      }
+    });
+
+    tabM3uBtn.addEventListener("click", () => switchTab("m3u"));
+    tabXtreamBtn.addEventListener("click", () => switchTab("xtream"));
+    loadM3uBtn.addEventListener("click", () => loadPlaylistFromUrl(playlistUrlInput.value.trim()));
+    loadXtreamBtn.addEventListener("click", handleLoadXtream);
     groupSelect.addEventListener("change", renderChannels);
     searchInput.addEventListener("input", renderChannels);
+
     useProxyCheckbox.addEventListener("change", () => {
-      localStorage.setItem(STORAGE_KEY_PROXY, useProxyCheckbox.checked ? "1" : "0");
-      if (activeChannelUrl) playStream(activeChannelUrl, "إعادة تشغيل");
+      saveConfig();
+      if (activeChannelUrl) playStream(activeChannelUrl, nowPlayingTitle.textContent || "إعادة تشغيل");
     });
 
     toggleSettingsBtn.addEventListener("click", () => {
       settingsPanel.classList.toggle("hidden");
     });
 
-    const savedUrl = localStorage.getItem(STORAGE_KEY_URL);
-    const savedProxy = localStorage.getItem(STORAGE_KEY_PROXY);
-    if (savedUrl) playlistUrlInput.value = savedUrl;
-    if (savedProxy !== null) useProxyCheckbox.checked = savedProxy === "1";
+    loadConfig();
   </script>
 </body>
 </html>
