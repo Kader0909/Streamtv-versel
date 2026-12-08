@@ -5,636 +5,1301 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>StreamTV — Vercel</title>
+  <meta name="theme-color" content="#0B0B0E" />
+  <title>Live Match Pro - جدول وبث المباريات وقوائم IPTV</title>
+
+  <!-- مكتبة HLS لتشغيل روابط m3u8 -->
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <!-- مكتبات Firebase (App + Realtime Database) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
   <style>
     :root {
-      --bg: #0b0f17;
-      --card: #131a26;
-      --card-2: #1a2436;
-      --accent: #ff6b00;
-      --accent-2: #ff8c38;
-      --text: #f3f6fb;
-      --muted: #94a3b8;
-      --border: rgba(255, 255, 255, 0.08);
-      --ok: #22c55e;
-      --err: #ef4444;
+      --bg-main: #0B0B0E;
+      --bg-card: #15151B;
+      --bg-card-hover: #1D1D26;
+      --border-color: #252530;
+      --brand-red: #D91B24;
+      --brand-red-dark: #A61219;
+      --text-primary: #FFFFFF;
+      --text-secondary: #9CA3AF;
+      --live-green: #10B981;
     }
 
     * {
       box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
 
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      background-color: var(--bg-main);
+      color: var(--text-primary);
       min-height: 100vh;
+      padding-bottom: 92px;
     }
 
     header {
       position: sticky;
       top: 0;
-      z-index: 30;
-      background: rgba(11, 15, 23, 0.92);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      z-index: 50;
+      background: rgba(11, 11, 14, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      padding: 14px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
 
-    .brand {
+    .logo {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-weight: 700;
-      font-size: 17px;
+      font-weight: 800;
+      font-size: 1.08rem;
     }
 
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
-    }
-
-    .btn {
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      padding: 9px 12px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      border: none;
+    .logo-badge {
+      background: var(--brand-red);
       color: #fff;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 900;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sync-btn {
+      background: var(--bg-card);
+      color: #fff;
+      border: 1px solid var(--border-color);
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .status-pill {
+      font-size: 0.74rem;
+      padding: 5px 10px;
+      border-radius: 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--live-green);
+      box-shadow: 0 0 8px var(--live-green);
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+
+    .filter-btn {
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .filter-btn.active {
+      background: var(--brand-red);
+      color: #fff;
+      border-color: var(--brand-red);
     }
 
     .container {
-      max-width: 980px;
+      max-width: 760px;
       margin: 0 auto;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+      padding: 0 16px;
     }
 
-    .player-box {
+    .auto-banner {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* مشغل الفيديو */
+    .player-wrapper {
+      display: none;
       background: #000;
-      border: 1px solid var(--border);
-      border-radius: 16px;
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
       overflow: hidden;
-      aspect-ratio: 16 / 9;
-      position: relative;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+    }
+
+    .player-wrapper.active {
+      display: block;
+    }
+
+    .player-header {
+      background: var(--bg-card);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .player-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .close-player {
+      background: rgba(217, 27, 36, 0.15);
+      color: #FF4D56;
+      border: 1px solid rgba(217, 27, 36, 0.35);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     video {
       width: 100%;
-      height: 100%;
-      display: block;
+      aspect-ratio: 16 / 9;
       background: #000;
+      display: block;
     }
 
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
+    .player-note {
+      padding: 9px 14px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      background: #111116;
+      line-height: 1.5;
+      word-break: break-all;
+    }
+
+    /* بطاقات المباريات */
+    .matches-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
 
-    .tabs {
+    .match-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 14px;
+      transition: 0.2s;
+    }
+
+    .match-card:hover {
+      background: var(--bg-card-hover);
+      border-color: #343444;
+    }
+
+    .match-meta {
       display: flex;
-      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
     }
 
-    .tab-btn {
-      flex: 1;
-      padding: 9px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 13px;
+    .league-tag {
+      font-weight: 700;
+      color: #E5E7EB;
+    }
+
+    .status-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 0.72rem;
+    }
+
+    .status-live {
+      background: rgba(217, 27, 36, 0.2);
+      color: #FF4D56;
+      border: 1px solid rgba(217, 27, 36, 0.4);
+    }
+
+    .status-upcoming {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60A5FA;
+    }
+
+    .status-ended {
+      background: rgba(156, 163, 175, 0.15);
+      color: #9CA3AF;
+    }
+
+    .teams-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+    }
+
+    .team {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .team-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: #22222D;
+      border: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .team-name {
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .match-time {
+      font-size: 0.95rem;
+      font-weight: 800;
+      background: #20202A;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+
+    .channel-name {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .watch-cta {
+      margin-top: 12px;
+      width: 100%;
+      background: var(--brand-red);
+      color: #fff;
+      border: none;
+      padding: 9px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      font-weight: 700;
       cursor: pointer;
     }
 
-    .tab-btn.active {
-      background: rgba(255, 107, 0, 0.16);
-      border-color: var(--accent);
-      color: var(--text);
-    }
-
-    .row {
+    /* قسم قوائم IPTV المدمجة */
+    .playlist-toolbar {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-      align-items: center;
+      margin-bottom: 12px;
     }
 
-    input, select {
+    .search-input {
       flex: 1;
-      min-width: 160px;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      min-width: 180px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: #fff;
       padding: 10px 12px;
-      font-size: 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
       outline: none;
     }
 
-    input:focus, select:focus {
-      border-color: var(--accent);
+    .btn-secondary {
+      background: var(--bg-card);
+      color: #fff;
+      border: 1px solid var(--border-color);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
     }
 
-    .status {
-      font-size: 12.5px;
-      color: var(--muted);
-      min-height: 18px;
+    .source-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 0.8rem;
     }
 
-    .status.ok { color: var(--ok); }
-    .status.err { color: var(--err); }
+    .source-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
 
-    .channels {
+    .source-row:last-child {
+      border-bottom: none;
+    }
+
+    .channel-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .channel-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 11px;
+      padding: 11px 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       gap: 10px;
     }
 
-    .ch-card {
-      background: var(--card-2);
-      border: 1px solid var(--border);
+    .channel-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .channel-sub {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .play-mini {
+      background: var(--brand-red);
+      color: #fff;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* لوحة الإدارة */
+    .admin-panel {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 10px;
+    }
+
+    .admin-panel.active {
+      display: block;
+    }
+
+    .box-card {
+      background: var(--bg-main);
+      border: 1px solid var(--border-color);
       border-radius: 12px;
       padding: 12px;
-      text-align: right;
-      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      background: var(--bg-main);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .form-group input:focus, .form-group select:focus {
+      border-color: var(--brand-red);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--brand-red);
+      color: #fff;
+      border: none;
+      padding: 11px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 800;
       cursor: pointer;
+      margin-top: 4px;
+    }
+
+    .admin-match-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-main);
+      border: 1px solid var(--border-color);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+    }
+
+    .delete-btn {
+      background: rgba(217, 27, 36, 0.15);
+      color: #FF4D56;
+      border: 1px solid rgba(217, 27, 36, 0.35);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(17, 17, 22, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0 18px;
+      z-index: 60;
+    }
+
+    .nav-item {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 700;
       display: flex;
       flex-direction: column;
+      align-items: center;
       gap: 4px;
+      cursor: pointer;
     }
 
-    .ch-card.active {
-      border-color: var(--accent);
-      background: rgba(255, 107, 0, 0.14);
+    .nav-item.active {
+      color: var(--brand-red);
     }
 
-    .ch-name {
-      font-size: 14px;
-      font-weight: 600;
-      line-height: 1.35;
-      word-break: break-word;
-    }
-
-    .ch-group {
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-
-    .hidden {
-      display: none !important;
+    .empty-state {
+      text-align: center;
+      padding: 32px 18px;
+      color: var(--text-secondary);
+      background: var(--bg-card);
+      border: 1px dashed var(--border-color);
+      border-radius: 14px;
+      font-size: 0.88rem;
+      line-height: 1.6;
     }
   </style>
 </head>
 <body>
+
   <header>
-    <div class="brand">
-      <span class="brand-dot"></span>
-      <span>StreamTV</span>
+    <div class="logo">
+      <span class="logo-badge">LIVE</span>
+      <span>Live Match Pro</span>
     </div>
-    <button class="btn" id="toggleSettingsBtn" type="button">إعدادات الاتصال</button>
+    <div class="header-actions">
+      <button class="sync-btn" onclick="autoFetchTodayMatches(true)">↻ بحث اليوم</button>
+      <div class="status-pill" id="dbStatus">
+        <span class="dot"></span>
+        <span>متصل</span>
+      </div>
+    </div>
   </header>
 
-  <main class="container">
-    <div class="player-box">
-      <video id="videoPlayer" controls playsinline webkit-playsinline preload="metadata"></video>
+  <!-- فلاتر المباريات -->
+  <div class="filters" id="filterBar">
+    <button class="filter-btn active" onclick="setFilter('all', this)">الكل</button>
+    <button class="filter-btn" onclick="setFilter('live', this)">مباشر الآن 🔴</button>
+    <button class="filter-btn" onclick="setFilter('upcoming', this)">قادمة 🕒</button>
+    <button class="filter-btn" onclick="setFilter('ended', this)">انتهت</button>
+  </div>
+
+  <div class="container">
+    <!-- شريط حالة البحث التلقائي عن مباريات اليوم -->
+    <div class="auto-banner" id="autoSyncBanner">
+      <span id="autoSyncText">🗓️ جاري البحث التلقائي عن مباريات اليوم...</span>
+      <span id="todayDateLabel" style="font-weight:700; color:#E5E7EB;"></span>
     </div>
 
-    <section class="panel">
-      <div class="row" style="justify-content:space-between;">
-        <strong id="nowPlayingTitle" style="font-size:14px;">لم يتم اختيار قناة بعد</strong>
-        <div class="row" style="gap:6px;">
-          <button class="btn" id="copyUrlBtn" type="button">نسخ الرابط</button>
-          <a class="btn" id="externalPlayBtn" href="#" target="_blank" rel="noopener noreferrer">فتح خارجي</a>
+    <!-- مشغل البث -->
+    <div class="player-wrapper" id="playerWrapper">
+      <div class="player-header">
+        <div class="player-title" id="playerMatchTitle">البث المباشر</div>
+        <button class="close-player" onclick="closePlayer()">إغلاق ✕</button>
+      </div>
+      <video id="videoPlayer" controls playsinline webkit-playsinline></video>
+      <div class="player-note" id="playerNote">جاري تحميل البث...</div>
+    </div>
+
+    <!-- تبويب المباريات -->
+    <div id="matchesView">
+      <div class="matches-list" id="matchesList"></div>
+    </div>
+
+    <!-- تبويب القنوات المدمجة من الروابط الأربعة -->
+    <div id="channelsView" style="display:none;">
+      <div class="source-box" id="sourcesStatusBox"></div>
+
+      <div class="playlist-toolbar">
+        <input type="text" class="search-input" id="channelSearch" placeholder="ابحث عن قناة أو بطولة..." oninput="renderChannels()" />
+        <button class="btn-secondary" onclick="loadAllPlaylists(true)">↻ تحديث القوائم</button>
+      </div>
+
+      <div class="channel-grid" id="channelsList">
+        <div class="empty-state">جاري جلب وتحليل القنوات من الروابط المدمجة...</div>
+      </div>
+    </div>
+
+    <!-- لوحة الإدارة -->
+    <div class="admin-panel" id="adminView">
+      <h2 style="font-size:1.05rem; margin-bottom:14px;">⚙️ لوحة التحكم وإدارة المباريات</h2>
+
+      <!-- إعداد البحث التلقائي لمباريات اليوم -->
+      <div class="box-card">
+        <div style="font-weight:800; font-size:0.9rem; margin-bottom:8px;">⚡ البحث التلقائي عن مباريات اليوم</div>
+        <div style="font-size:0.76rem; color:#9CA3AF; margin-bottom:10px; line-height:1.5;">
+          يعمل الجلب التلقائي لليوم بدون مفتاح عبر المصدر المجاني تلقائياً، ويمكنك أيضاً إضافة مفتاح API-Football اختيارياً لزيادة التغطية.
         </div>
-      </div>
-      <div class="status" id="statusText">اختر وضع M3U/رابط مباشر أو Xtream Codes ثم اضغط تحميل.</div>
-    </section>
-
-    <section class="panel" id="settingsPanel">
-      <div class="tabs">
-        <button class="tab-btn active" id="tabM3uBtn" type="button">M3U / رابط مباشر</button>
-        <button class="tab-btn" id="tabXtreamBtn" type="button">Xtream Codes</button>
-      </div>
-
-      <div id="m3uForm" class="row">
-        <input id="playlistUrlInput" type="url" dir="ltr" placeholder="https://example.com/playlist.m3u أو .m3u8" />
-        <button class="btn btn-primary" id="loadM3uBtn" type="button">تحميل</button>
-      </div>
-
-      <div id="xtreamForm" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-        <div class="row">
-          <input id="xtreamHostInput" type="url" dir="ltr" placeholder="http://host:port" />
+        <div class="form-group">
+          <label>مفتاح API-Football (اختياري)</label>
+          <input type="text" id="apiFootballKeyInput" placeholder="أدخل مفتاح x-apisports-key (اختياري)" oninput="saveApiKey(this.value)" />
         </div>
-        <div class="row">
-          <input id="xtreamUserInput" type="text" dir="ltr" placeholder="اسم المستخدم (Username)" />
-          <input id="xtreamPassInput" type="password" dir="ltr" placeholder="كلمة المرور (Password)" />
-          <button class="btn btn-primary" id="loadXtreamBtn" type="button">دخول وتحميل</button>
-        </div>
+        <button class="btn-secondary" style="width:100%;" onclick="autoFetchTodayMatches(true)">🔍 سحب وتحديث مباريات اليوم الآن</button>
       </div>
 
-      <div class="row">
-        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;">
-          <input id="useProxyCheckbox" type="checkbox" checked style="min-width:auto;width:16px;height:16px;" />
-          <span>استخدام بروكسي Vercel (/api/stream)</span>
-        </label>
-        <input id="searchInput" type="search" placeholder="ابحث عن قناة..." />
+      <div class="form-group">
+        <label>اسم البطولة / الدوري</label>
+        <input type="text" id="leagueInput" placeholder="مثال: دوري أبطال أوروبا" />
       </div>
-    </section>
-
-    <section class="panel">
-      <div class="row" style="justify-content:space-between;align-items:center;">
-        <strong id="channelsCount">القنوات (0)</strong>
-        <select id="groupSelect" style="max-width:220px;">
-          <option value="__ALL__">كل المجموعات</option>
+      <div class="form-group">
+        <label>الفريق الأول (المستضيف)</label>
+        <input type="text" id="teamAInput" placeholder="مثال: ريال مدريد" />
+      </div>
+      <div class="form-group">
+        <label>الفريق الثاني (الضيف)</label>
+        <input type="text" id="teamBInput" placeholder="مثال: مانشستر سيتي" />
+      </div>
+      <div class="form-group">
+        <label>توقيت المباراة / النتيجة</label>
+        <input type="text" id="timeInput" placeholder="مثال: 21:00 أو 2 - 1" />
+      </div>
+      <div class="form-group">
+        <label>حالة المباراة</label>
+        <select id="statusInput">
+          <option value="live">مباشر الآن (LIVE)</option>
+          <option value="upcoming">لم تبدأ بعد</option>
+          <option value="ended">انتهت</option>
         </select>
       </div>
-      <div class="channels" id="channelsList"></div>
-    </section>
-  </main>
+      <div class="form-group">
+        <label>القناة الناقلة / المعلق</label>
+        <input type="text" id="channelInput" placeholder="مثال: beIN Sports 1" />
+      </div>
+      <div class="form-group">
+        <label>رابط سيرفر 1 (m3u8 / mp4)</label>
+        <input type="url" id="streamInput" placeholder="https://example.com/stream.m3u8" />
+      </div>
+      <button class="btn-primary" onclick="addMatch()">+ حفظ ونشر فوراً</button>
+
+      <div style="margin-top: 22px;">
+        <h3 style="font-size: 0.92rem; color: var(--text-secondary); margin-bottom: 8px;">المباريات الحالية في قاعدة البيانات:</h3>
+        <div id="adminMatchesList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- شريط التنقل السفلي -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" id="navMatches" onclick="switchTab('matches')">
+      <span>⚽</span>
+      <span>المباريات</span>
+    </button>
+    <button class="nav-item" id="navChannels" onclick="switchTab('channels')">
+      <span>📺</span>
+      <span>قنوات M3U (4)</span>
+    </button>
+    <button class="nav-item" id="navAdmin" onclick="switchTab('admin')">
+      <span>🔐</span>
+      <span>الإدارة</span>
+    </button>
+  </nav>
 
   <script>
-    const PROXY_ENDPOINT = "/api/stream?url=";
-    const STORAGE_KEY = "streamtv_vercel_config_v2";
+    const firebaseConfig = {
+      databaseURL: "https://live-match-pro-6247d-default-rtdb.europe-west1.firebasedatabase.app"
+    };
 
-    const video = document.getElementById("videoPlayer");
-    const nowPlayingTitle = document.getElementById("nowPlayingTitle");
-    const copyUrlBtn = document.getElementById("copyUrlBtn");
-    const externalPlayBtn = document.getElementById("externalPlayBtn");
+    const PRESET_API_FOOTBALL_KEY = "";
 
-    const tabM3uBtn = document.getElementById("tabM3uBtn");
-    const tabXtreamBtn = document.getElementById("tabXtreamBtn");
-    const m3uForm = document.getElementById("m3uForm");
-    const xtreamForm = document.getElementById("xtreamForm");
+    let db = null;
+    let useFirebase = false;
 
-    const playlistUrlInput = document.getElementById("playlistUrlInput");
-    const loadM3uBtn = document.getElementById("loadM3uBtn");
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+      useFirebase = true;
+    } catch (e) {
+      useFirebase = false;
+    }
 
-    const xtreamHostInput = document.getElementById("xtreamHostInput");
-    const xtreamUserInput = document.getElementById("xtreamUserInput");
-    const xtreamPassInput = document.getElementById("xtreamPassInput");
-    const loadXtreamBtn = document.getElementById("loadXtreamBtn");
-
-    const useProxyCheckbox = document.getElementById("useProxyCheckbox");
-    const searchInput = document.getElementById("searchInput");
-    const statusText = document.getElementById("statusText");
-    const channelsList = document.getElementById("channelsList");
-    const channelsCount = document.getElementById("channelsCount");
-    const groupSelect = document.getElementById("groupSelect");
-    const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
-    const settingsPanel = document.getElementById("settingsPanel");
-
+    const ADMIN_PIN = "2026";
+    let adminUnlocked = false;
+    let currentFilter = "all";
     let hlsInstance = null;
-    let allChannels = [];
-    let activeChannelUrl = "";
-    let activePlayableUrl = "";
+    let apiFootballKey = localStorage.getItem("live_match_pro_api_key") || PRESET_API_FOOTBALL_KEY;
 
-    function setStatus(msg, type = "") {
-      statusText.textContent = msg;
-      statusText.className = "status" + (type ? " " + type : "");
+    // الروابط الأربعة المدمجة مباشرة
+    const EMBEDDED_PLAYLISTS = [
+      {
+        id: "src1",
+        name: "TechStop (M3U)",
+        url: "http://techstop.online/get.php?username=Sajid1011&password=Zmhavgy&type=m3u",
+        status: "جاري الفحص...",
+        count: 0
+      },
+      {
+        id: "src2",
+        name: "OTTSansat :88 (M3U)",
+        url: "http://ottsansat.org:88/get.php?username=02021613300420&password=gbTSrr15aBZswbd&type=m3u",
+        status: "جاري الفحص...",
+        count: 0
+      },
+      {
+        id: "src3",
+        name: "FlowUTC (M3U+ TS)",
+        url: "http://ipvwn.flowutc.com/get.php?username=Y7PSVCU&password=C7C4MFB&type=m3u_plus&output=ts",
+        status: "جاري الفحص...",
+        count: 0
+      },
+      {
+        id: "src4",
+        name: "MsgSmart (M3U+ TS)",
+        url: "http://hznumqpi.msgssmart.com/get.php?username=1XE5EXWN&password=YHEKP1JZ&type=m3u_plus&output=ts",
+        status: "جاري الفحص...",
+        count: 0
+      }
+    ];
+
+    let parsedChannels = [];
+
+    const defaultMatches = {
+      demo1: {
+        league: "دوري أبطال أوروبا",
+        teamA: "ريال مدريد",
+        teamB: "بايرن ميونخ",
+        time: "21:00",
+        status: "live",
+        channel: "beIN Sports HD 1",
+        streamUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+      },
+      demo2: {
+        league: "الدوري الإنجليزي الممتاز",
+        teamA: "ليفربول",
+        teamB: "أرسنال",
+        time: "22:30",
+        status: "upcoming",
+        channel: "beIN Sports HD 2",
+        streamUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+      }
+    };
+
+    let matchesData = {};
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
     }
 
-    function saveConfig() {
-      const data = {
-        mode: xtreamForm.classList.contains("hidden") ? "m3u" : "xtream",
-        playlistUrl: playlistUrlInput.value.trim(),
-        xtreamHost: xtreamHostInput.value.trim(),
-        xtreamUser: xtreamUserInput.value.trim(),
-        xtreamPass: xtreamPassInput.value,
-        useProxy: useProxyCheckbox.checked
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    function saveApiKey(val) {
+      apiFootballKey = (val || "").trim();
+      localStorage.setItem("live_match_pro_api_key", apiFootballKey);
+      if (useFirebase && db) {
+        db.ref("settings/apiFootballKey").set(apiFootballKey).catch(() => {});
+      }
     }
 
-    function loadConfig() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const data = JSON.parse(raw);
-        if (data.playlistUrl) playlistUrlInput.value = data.playlistUrl;
-        if (data.xtreamHost) xtreamHostInput.value = data.xtreamHost;
-        if (data.xtreamUser) xtreamUserInput.value = data.xtreamUser;
-        if (data.xtreamPass) xtreamPassInput.value = data.xtreamPass;
-        if (typeof data.useProxy === "boolean") useProxyCheckbox.checked = data.useProxy;
-        if (data.mode === "xtream") switchTab("xtream");
-      } catch (_) {}
-    }
+    function loadMatches() {
+      document.getElementById("todayDateLabel").textContent = getTodayISO();
+      if (apiFootballKey) {
+        const inp = document.getElementById("apiFootballKeyInput");
+        if (inp) inp.value = apiFootballKey;
+      }
 
-    function switchTab(mode) {
-      if (mode === "xtream") {
-        tabXtreamBtn.classList.add("active");
-        tabM3uBtn.classList.remove("active");
-        xtreamForm.classList.remove("hidden");
-        m3uForm.classList.add("hidden");
+      if (useFirebase && db) {
+        db.ref("settings/apiFootballKey").once("value", (snap) => {
+          const remoteKey = snap.val();
+          if (remoteKey && !apiFootballKey) {
+            apiFootballKey = remoteKey;
+            localStorage.setItem("live_match_pro_api_key", apiFootballKey);
+            const inp = document.getElementById("apiFootballKeyInput");
+            if (inp) inp.value = apiFootballKey;
+          }
+          autoFetchTodayMatches(false);
+        }).catch(() => autoFetchTodayMatches(false));
+
+        db.ref("matches").on("value", (snapshot) => {
+          const val = snapshot.val();
+          matchesData = val ? val : (JSON.parse(localStorage.getItem("live_match_pro_data")) || defaultMatches);
+          renderMatches();
+          renderAdminMatches();
+        }, () => {
+          document.getElementById("dbStatus").innerHTML = '<span class="dot" style="background:#F59E0B"></span><span>وضع محلي</span>';
+          matchesData = JSON.parse(localStorage.getItem("live_match_pro_data")) || defaultMatches;
+          renderMatches();
+          renderAdminMatches();
+        });
       } else {
-        tabM3uBtn.classList.add("active");
-        tabXtreamBtn.classList.remove("active");
-        m3uForm.classList.remove("hidden");
-        xtreamForm.classList.add("hidden");
-      }
-      saveConfig();
-    }
-
-    function proxify(rawUrl) {
-      if (!rawUrl) return "";
-      if (!useProxyCheckbox.checked) return rawUrl;
-      if (rawUrl.startsWith(PROXY_ENDPOINT)) return rawUrl;
-      return PROXY_ENDPOINT + encodeURIComponent(rawUrl);
-    }
-
-    function destroyHls() {
-      if (hlsInstance) {
-        hlsInstance.destroy();
-        hlsInstance = null;
+        matchesData = JSON.parse(localStorage.getItem("live_match_pro_data")) || defaultMatches;
+        renderMatches();
+        renderAdminMatches();
+        autoFetchTodayMatches(false);
       }
     }
 
-    function playStream(rawUrl, title = "بث مباشر") {
-      if (!rawUrl) return;
-      activeChannelUrl = rawUrl;
-      activePlayableUrl = proxify(rawUrl);
-      nowPlayingTitle.textContent = title;
-      externalPlayBtn.href = activePlayableUrl;
-      renderChannels();
+    function mapFixtureStatus(shortCode) {
+      const liveCodes = ["1H", "2H", "HT", "ET", "BT", "P", "LIVE"];
+      const finishedCodes = ["FT", "AET", "PEN", "PST", "CANC", "ABD", "AWD", "WO"];
+      if (liveCodes.includes(shortCode)) return "live";
+      if (finishedCodes.includes(shortCode)) return "ended";
+      return "upcoming";
+    }
 
-      destroyHls();
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
+    function normalizeSportsDbStatus(strStatus) {
+      const s = String(strStatus || "").toLowerCase();
+      if (s.includes("ft") || s.includes("finished") || s.includes("ended") || s.includes("aet") || s.includes("pen")) {
+        return "ended";
+      }
+      if (s.includes("live") || s.includes("1h") || s.includes("2h") || s.includes("ht") || s.includes("progress")) {
+        return "live";
+      }
+      return "upcoming";
+    }
 
-      const isHls = /\.m3u8($|\?)/i.test(rawUrl) || activePlayableUrl.includes("/api/stream");
+    // جلب مباريات اليوم تلقائياً (بدون مفتاح عبر TheSportsDB أو عبر API-Football إذا توفر المفتاح)
+    async function autoFetchTodayMatches(force = false) {
+      const today = getTodayISO();
+      const syncText = document.getElementById("autoSyncText");
+      const lastSyncKey = "live_match_pro_last_sync_" + today;
+      const lastSyncTime = Number(localStorage.getItem(lastSyncKey) || 0);
+      const oneHourMs = 60 * 60 * 1000;
 
-      if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = activePlayableUrl;
-        video.play().catch(() => {});
-        setStatus("جاري تشغيل: " + title, "ok");
+      if (!force && lastSyncTime && (Date.now() - lastSyncTime < oneHourMs)) {
+        syncText.textContent = `✅ مباريات اليوم (${today}) محدّثة تلقائياً`;
         return;
       }
 
-      if (window.Hls && window.Hls.isSupported() && isHls) {
-        hlsInstance = new window.Hls({
-          enableWorker: true,
-          lowLatencyMode: true,
-          xhrSetup: function (xhr, url) {
-            if (useProxyCheckbox.checked && !url.includes(PROXY_ENDPOINT) && /^https?:\/\//i.test(url)) {
-              xhr.open("GET", PROXY_ENDPOINT + encodeURIComponent(url), true);
-            }
-          }
+      syncText.textContent = `⏳ جاري البحث التلقائي عن مباريات اليوم (${today})...`;
+
+      try {
+        let normalizedList = [];
+
+        if (apiFootballKey) {
+          const res = await fetch(`https://v3.football.api-sports.io/fixtures?date=${today}`, {
+            method: "GET",
+            headers: { "x-apisports-key": apiFootballKey }
+          });
+          if (!res.ok) throw new Error("API-Football HTTP " + res.status);
+          const json = await res.json();
+          const fixtures = Array.isArray(json.response) ? json.response : [];
+
+          normalizedList = fixtures.slice(0, 35).map((item, idx) => {
+            const shortCode = item.fixture?.status?.short || "NS";
+            const status = mapFixtureStatus(shortCode);
+            const kickoff = item.fixture?.date
+              ? new Date(item.fixture.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+              : "--:--";
+            const goalsA = item.goals?.home;
+            const goalsB = item.goals?.away;
+            const displayTime = (status === "live" || status === "ended") && goalsA !== null && goalsB !== null
+              ? `${goalsA} - ${goalsB}`
+              : kickoff;
+
+            return {
+              id: "auto_" + (item.fixture?.id || idx),
+              league: item.league?.name || "بطولة اليوم",
+              teamA: item.teams?.home?.name || "فريق 1",
+              teamB: item.teams?.away?.name || "فريق 2",
+              time: displayTime,
+              status,
+              channel: "مباريات اليوم تلقائياً"
+            };
+          });
+        } else {
+          // مصدر مجاني تلقائي بدون مفتاح
+          const res = await fetch(`https://www.thesportsdb.com/api/v1/json/3/eventsday.php?d=${today}&s=Soccer`);
+          if (!res.ok) throw new Error("TheSportsDB HTTP " + res.status);
+          const json = await res.json();
+          const events = Array.isArray(json.events) ? json.events : [];
+
+          normalizedList = events.slice(0, 35).map((ev, idx) => {
+            const status = normalizeSportsDbStatus(ev.strStatus);
+            const timeStr = (ev.strTimestamp || ev.strTime || "").slice(11, 16) || (ev.strTime || "").slice(0, 5) || "--:--";
+            const hasScore = ev.intHomeScore !== null && ev.intHomeScore !== undefined && ev.intHomeScore !== "" &&
+                             ev.intAwayScore !== null && ev.intAwayScore !== undefined && ev.intAwayScore !== "";
+            const displayTime = (status === "live" || status === "ended") && hasScore
+              ? `${ev.intHomeScore} - ${ev.intAwayScore}`
+              : timeStr;
+
+            return {
+              id: "auto_" + (ev.idEvent || idx),
+              league: ev.strLeague || "كرة القدم اليوم",
+              teamA: ev.strHomeTeam || (ev.strEvent ? ev.strEvent.split(" vs ")[0] : "فريق 1"),
+              teamB: ev.strAwayTeam || (ev.strEvent && ev.strEvent.includes(" vs ") ? ev.strEvent.split(" vs ")[1] : "فريق 2"),
+              time: displayTime,
+              status,
+              channel: ev.strTVStation || "مباريات اليوم تلقائياً"
+            };
+          });
+        }
+
+        if (normalizedList.length === 0) {
+          syncText.textContent = `📅 لا توجد مباريات متاحة اليوم (${today}) في المصدر التلقائي.`;
+          localStorage.setItem(lastSyncKey, String(Date.now()));
+          return;
+        }
+
+        const updated = { ...matchesData };
+        Object.keys(updated).forEach((key) => {
+          if (key.startsWith("auto_")) delete updated[key];
         });
-        hlsInstance.loadSource(activePlayableUrl);
-        hlsInstance.attachMedia(video);
-        hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, function () {
-          video.play().catch(() => {});
-          setStatus("جاري تشغيل: " + title, "ok");
+
+        normalizedList.forEach((m) => {
+          updated[m.id] = {
+            league: m.league,
+            teamA: m.teamA,
+            teamB: m.teamB,
+            time: m.time,
+            status: m.status,
+            channel: m.channel,
+            streamUrl: updated[m.id]?.streamUrl || ""
+          };
         });
-        hlsInstance.on(window.Hls.Events.ERROR, function (_, data) {
-          if (data && data.fatal) {
-            setStatus("تعذر تشغيل القناة عبر HLS. جرّب الفتح الخارجي أو تبديل البروكسي.", "err");
-          }
-        });
-      } else {
-        video.src = activePlayableUrl;
-        video.play().catch(() => {});
-        setStatus("جاري تشغيل: " + title, "ok");
+
+        matchesData = updated;
+        localStorage.setItem("live_match_pro_data", JSON.stringify(matchesData));
+        localStorage.setItem(lastSyncKey, String(Date.now()));
+
+        if (useFirebase && db) {
+          db.ref("matches").set(matchesData).catch(() => {});
+        }
+
+        renderMatches();
+        renderAdminMatches();
+        syncText.textContent = `✅ تم جلب ${normalizedList.length} مباراة تلقائياً لليوم (${today})`;
+      } catch (err) {
+        syncText.textContent = `⚠️ تعذر الجلب التلقائي لليوم (${today}) — أضف مباراة يدوياً أو اختر قناة من M3U.`;
       }
     }
 
-    function parseM3U(text) {
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderMatches();
+    }
+
+    function getStatusBadge(status) {
+      if (status === "live") return '<span class="status-badge status-live">● مباشر الآن</span>';
+      if (status === "upcoming") return '<span class="status-badge status-upcoming">قادمة</span>';
+      return '<span class="status-badge status-ended">انتهت</span>';
+    }
+
+    function renderMatches() {
+      const list = document.getElementById("matchesList");
+      list.innerHTML = "";
+      const entries = Object.entries(matchesData).filter(([_, m]) => {
+        if (currentFilter === "all") return true;
+        return m.status === currentFilter;
+      });
+
+      if (entries.length === 0) {
+        list.innerHTML = '<div class="empty-state">لا توجد مباريات في هذا القسم حالياً.</div>';
+        return;
+      }
+
+      entries.forEach(([id, m]) => {
+        const card = document.createElement("div");
+        card.className = "match-card";
+        card.innerHTML = `
+          <div class="match-meta">
+            <span class="league-tag">🏆 ${escapeHtml(m.league || "بطولة عامة")}</span>
+            ${getStatusBadge(m.status)}
+          </div>
+          <div class="teams-row">
+            <div class="team">
+              <div class="team-avatar">${escapeHtml((m.teamA || "A").slice(0, 2))}</div>
+              <div class="team-name">${escapeHtml(m.teamA)}</div>
+            </div>
+            <div>
+              <div class="match-time">${escapeHtml(m.time || "--:--")}</div>
+              <div class="channel-name">📺 ${escapeHtml(m.channel || "بث مباشر")}</div>
+            </div>
+            <div class="team">
+              <div class="team-avatar">${escapeHtml((m.teamB || "B").slice(0, 2))}</div>
+              <div class="team-name">${escapeHtml(m.teamB)}</div>
+            </div>
+          </div>
+          <button class="watch-cta" onclick='playStream(${JSON.stringify(m.streamUrl || "")}, ${JSON.stringify((m.teamA || "") + " × " + (m.teamB || "") + " (" + (m.channel || "") + ")")})'>▶ مشاهدة البث المباشر</button>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function parseM3U(text, sourceName) {
       const lines = text.split(/\r?\n/);
       const items = [];
-      let current = null;
+      let currentMeta = null;
 
-      for (const rawLine of lines) {
+      for (let rawLine of lines) {
         const line = rawLine.trim();
         if (!line) continue;
 
-        if (line.startsWith("#EXTINF:")) {
+        if (line.startsWith("#EXTINF")) {
           const groupMatch = line.match(/group-title="([^"]*)"/i);
-          const commaIdx = line.indexOf(",");
-          const name = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : "قناة بدون اسم";
-          current = {
-            name: name || "قناة بدون اسم",
-            group: groupMatch && groupMatch[1] ? groupMatch[1].trim() : "عام",
-            url: ""
+          const commaIdx = line.lastIndexOf(",");
+          const title = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : "قناة بدون اسم";
+          currentMeta = {
+            title,
+            group: groupMatch ? groupMatch[1] : sourceName,
+            source: sourceName
           };
         } else if (!line.startsWith("#")) {
-          if (current) {
-            current.url = line;
-            items.push(current);
-            current = null;
+          if (currentMeta) {
+            items.push({ ...currentMeta, url: line });
+            currentMeta = null;
           } else if (/^https?:\/\//i.test(line)) {
-            items.push({ name: "بث مباشر", group: "عام", url: line });
+            items.push({
+              title: "قناة بث",
+              group: sourceName,
+              source: sourceName,
+              url: line
+            });
           }
         }
       }
       return items;
     }
 
-    function populateGroups() {
-      const groups = Array.from(new Set(allChannels.map((c) => c.group))).sort();
-      groupSelect.innerHTML = '<option value="__ALL__">كل المجموعات</option>';
-      for (const g of groups) {
-        const opt = document.createElement("option");
-        opt.value = g;
-        opt.textContent = g;
-        groupSelect.appendChild(opt);
+    async function fetchPlaylistText(url) {
+      const candidates = [
+        url,
+        "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+        "https://corsproxy.io/?" + encodeURIComponent(url)
+      ];
+
+      for (const target of candidates) {
+        try {
+          const res = await fetch(target, { cache: "no-store" });
+          if (res.ok) {
+            const txt = await res.text();
+            if (txt && (txt.includes("#EXTM3U") || txt.includes("#EXTINF") || txt.includes("http"))) {
+              return txt;
+            }
+          }
+        } catch (_) {}
       }
+      throw new Error("تعذر الوصول المباشر للرابط من المتصفح");
+    }
+
+    async function loadAllPlaylists(force = false) {
+      if (!force && parsedChannels.length > 0) {
+        renderSourcesBox();
+        renderChannels();
+        return;
+      }
+
+      parsedChannels = [];
+      renderSourcesBox();
+
+      await Promise.all(EMBEDDED_PLAYLISTS.map(async (src) => {
+        src.status = "جاري التحميل...";
+        renderSourcesBox();
+        try {
+          const text = await fetchPlaylistText(src.url);
+          const items = parseM3U(text, src.name);
+          src.count = items.length;
+          src.status = items.length > 0 ? `جاهز (${items.length} قناة)` : "فارغ أو محمي";
+          parsedChannels.push(...items);
+        } catch (err) {
+          src.status = "مقيد في المتصفح (HTTP/CORS)";
+        }
+        renderSourcesBox();
+        renderChannels();
+      }));
+    }
+
+    function renderSourcesBox() {
+      const box = document.getElementById("sourcesStatusBox");
+      box.innerHTML = '<div style="font-weight:800; margin-bottom:6px;">📡 حالة الروابط الأربعة المدمجة:</div>' +
+        EMBEDDED_PLAYLISTS.map(s => `
+          <div class="source-row">
+            <span><strong>${escapeHtml(s.name)}</strong></span>
+            <span style="color:#9CA3AF;">${escapeHtml(s.status)}</span>
+          </div>
+        `).join("");
     }
 
     function renderChannels() {
-      const selectedGroup = groupSelect.value;
-      const query = searchInput.value.trim().toLowerCase();
+      const list = document.getElementById("channelsList");
+      const q = (document.getElementById("channelSearch")?.value || "").trim().toLowerCase();
 
-      const filtered = allChannels.filter((ch) => {
-        const matchesGroup = selectedGroup === "__ALL__" || ch.group === selectedGroup;
-        const matchesQuery = !query || ch.name.toLowerCase().includes(query) || ch.group.toLowerCase().includes(query);
-        return matchesGroup && matchesQuery;
-      });
+      const filtered = parsedChannels.filter(ch =>
+        !q ||
+        ch.title.toLowerCase().includes(q) ||
+        (ch.group || "").toLowerCase().includes(q) ||
+        (ch.source || "").toLowerCase().includes(q)
+      );
 
-      channelsCount.textContent = `القنوات (${filtered.length})`;
-      channelsList.innerHTML = "";
-
-      for (const ch of filtered) {
-        const card = document.createElement("button");
-        card.type = "button";
-        card.className = "ch-card" + (ch.url === activeChannelUrl ? " active" : "");
-
-        const nameEl = document.createElement("span");
-        nameEl.className = "ch-name";
-        nameEl.textContent = ch.name;
-
-        const groupEl = document.createElement("span");
-        groupEl.className = "ch-group";
-        groupEl.textContent = ch.group;
-
-        card.appendChild(nameEl);
-        card.appendChild(groupEl);
-        card.addEventListener("click", () => playStream(ch.url, ch.name));
-        channelsList.appendChild(card);
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="empty-state">
+          لم يتم عرض قنوات بعد (إما جاري التحميل أو أن السيرفر يرفض الاتصال المباشر من المتصفح/HTTPS).<br/>
+          يمكنك إضافة أي رابط بث مباشر في تبويب <strong>الإدارة</strong>.
+        </div>`;
+        return;
       }
+
+      list.innerHTML = filtered.slice(0, 150).map(ch => `
+        <div class="channel-item">
+          <div>
+            <div class="channel-title">${escapeHtml(ch.title)}</div>
+            <div class="channel-sub">${escapeHtml(ch.source)} • ${escapeHtml(ch.group)}</div>
+          </div>
+          <button class="play-mini" onclick='playStream(${JSON.stringify(ch.url)}, ${JSON.stringify(ch.title)})'>▶ تشغيل</button>
+        </div>
+      `).join("");
     }
 
-    async function loadPlaylistFromUrl(rawUrl) {
-      if (!rawUrl) {
-        setStatus("الرجاء إدخال رابط صحيح أولاً.", "err");
-        return;
-      }
-
-      saveConfig();
-
-      if (/\.m3u8($|\?)/i.test(rawUrl) && !/\.m3u($|\?)/i.test(rawUrl)) {
-        allChannels = [{ name: "بث مباشر (M3U8)", group: "مباشر", url: rawUrl }];
-        populateGroups();
-        renderChannels();
-        playStream(rawUrl, "بث مباشر (M3U8)");
-        return;
-      }
-
-      setStatus("جاري جلب قائمة التشغيل...");
-      try {
-        const res = await fetch(proxify(rawUrl));
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const text = await res.text();
-        const parsed = parseM3U(text);
-
-        if (!parsed.length) {
-          allChannels = [{ name: "بث مباشر", group: "عام", url: rawUrl }];
-          populateGroups();
-          renderChannels();
-          playStream(rawUrl, "بث مباشر");
-          return;
-        }
-
-        allChannels = parsed;
-        populateGroups();
-        renderChannels();
-        setStatus(`تم تحميل ${parsed.length} قناة بنجاح.`, "ok");
-      } catch (err) {
-        setStatus("تعذر تحميل القائمة: " + (err?.message || "خطأ في الشبكة"), "err");
-      }
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
-    async function handleLoadXtream() {
-      const host = xtreamHostInput.value.trim().replace(/\/+$/, "");
-      const user = xtreamUserInput.value.trim();
-      const pass = xtreamPassInput.value;
+    function playStream(url, label) {
+      const wrapper = document.getElementById("playerWrapper");
+      const video = document.getElementById("videoPlayer");
+      const title = document.getElementById("playerMatchTitle");
+      const note = document.getElementById("playerNote");
 
-      if (!host || !user || !pass) {
-        setStatus("يرجى إدخال الرابط واسم المستخدم وكلمة المرور لـ Xtream.", "err");
+      wrapper.classList.add("active");
+      title.textContent = label || "البث المباشر";
+      wrapper.scrollIntoView({ behavior: "smooth" });
+
+      const cleanUrl = (url || "").trim();
+      if (!cleanUrl) {
+        note.textContent = "⚠️ لم يتم ربط رابط بث مباشر بهذه المباراة بعد؛ أضف رابط سيرفر 1 من لوحة الإدارة أو اختر قناة من تبويب القنوات.";
         return;
       }
 
-      saveConfig();
-      setStatus("جاري الاتصال بخادم Xtream وجلب القنوات...");
+      if (window.location.protocol === "https:" && cleanUrl.startsWith("http://")) {
+        note.textContent = "⚠️ ملاحظة: الرابط غير مشفر (http://) وقد يمنعه Safari/المتصفح داخل صفحة HTTPS. الرابط: " + cleanUrl;
+      } else {
+        note.textContent = "جاري تشغيل البث: " + cleanUrl;
+      }
 
-      try {
-        const catsApi = `${host}/player_api.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&action=get_live_categories`;
-        const streamsApi = `${host}/player_api.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&action=get_live_streams`;
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
 
-        const [catsRes, streamsRes] = await Promise.all([
-          fetch(proxify(catsApi)),
-          fetch(proxify(streamsApi))
-        ]);
-
-        if (!streamsRes.ok) throw new Error("HTTP " + streamsRes.status);
-
-        const catsData = catsRes.ok ? await catsRes.json() : [];
-        const streamsData = await streamsRes.json();
-
-        const catMap = {};
-        if (Array.isArray(catsData)) {
-          for (const c of catsData) {
-            if (c && c.category_id) catMap[String(c.category_id)] = c.category_name || "عام";
-          }
-        }
-
-        if (!Array.isArray(streamsData) || !streamsData.length) {
-          throw new Error("لا توجد قنوات متاحة في هذا الحساب.");
-        }
-
-        allChannels = streamsData.map((s) => {
-          const streamId = s.stream_id;
-          const groupName = catMap[String(s.category_id)] || s.category_name || "مباشر";
-          const streamUrl = `${host}/live/${encodeURIComponent(user)}/${encodeURIComponent(pass)}/${streamId}.m3u8`;
-          return {
-            name: s.name || `قناة ${streamId}`,
-            group: groupName,
-            url: streamUrl
-          };
+      if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = cleanUrl;
+        video.play().catch(() => {});
+      } else if (window.Hls && Hls.isSupported() && cleanUrl.includes(".m3u8")) {
+        hlsInstance = new Hls();
+        hlsInstance.loadSource(cleanUrl);
+        hlsInstance.attachMedia(video);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+          video.play().catch(() => {});
         });
-
-        populateGroups();
-        renderChannels();
-        setStatus(`تم تحميل ${allChannels.length} قناة من Xtream بنجاح.`, "ok");
-      } catch (err) {
-        const fallbackM3u = `${host}/get.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&type=m3u_plus&output=ts`;
-        setStatus("تعذر جلب API مباشرة، جارٍ تجربة قائمة M3U البديلة...");
-        await loadPlaylistFromUrl(fallbackM3u);
+      } else {
+        video.src = cleanUrl;
+        video.play().catch(() => {});
       }
     }
 
-    copyUrlBtn.addEventListener("click", async () => {
-      const target = activePlayableUrl || activeChannelUrl || playlistUrlInput.value.trim();
-      if (!target) {
-        setStatus("لا يوجد رابط لنسخه حالياً.", "err");
+    function closePlayer() {
+      const wrapper = document.getElementById("playerWrapper");
+      const video = document.getElementById("videoPlayer");
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      wrapper.classList.remove("active");
+    }
+
+    function switchTab(tab) {
+      const matchesView = document.getElementById("matchesView");
+      const channelsView = document.getElementById("channelsView");
+      const adminView = document.getElementById("adminView");
+      const filterBar = document.getElementById("filterBar");
+
+      document.getElementById("navMatches").classList.remove("active");
+      document.getElementById("navChannels").classList.remove("active");
+      document.getElementById("navAdmin").classList.remove("active");
+
+      matchesView.style.display = "none";
+      channelsView.style.display = "none";
+      filterBar.style.display = "none";
+      adminView.classList.remove("active");
+
+      if (tab === "admin") {
+        if (!adminUnlocked) {
+          const pin = prompt("أدخل رمز الإدارة (الافتراضي: 2026):");
+          if (pin !== ADMIN_PIN) {
+            alert("الرمز غير صحيح.");
+            switchTab("matches");
+            return;
+          }
+          adminUnlocked = true;
+        }
+        adminView.classList.add("active");
+        document.getElementById("navAdmin").classList.add("active");
+      } else if (tab === "channels") {
+        channelsView.style.display = "block";
+        document.getElementById("navChannels").classList.add("active");
+        loadAllPlaylists(false);
+      } else {
+        matchesView.style.display = "block";
+        filterBar.style.display = "flex";
+        document.getElementById("navMatches").classList.add("active");
+      }
+    }
+
+    function addMatch() {
+      const league = document.getElementById("leagueInput").value.trim() || "بطولة عامة";
+      const teamA = document.getElementById("teamAInput").value.trim();
+      const teamB = document.getElementById("teamBInput").value.trim();
+      const time = document.getElementById("timeInput").value.trim() || "21:00";
+      const status = document.getElementById("statusInput").value;
+      const channel = document.getElementById("channelInput").value.trim() || "بث مباشر";
+      const streamUrl = document.getElementById("streamInput").value.trim();
+
+      if (!teamA || !teamB) {
+        alert("يرجى إدخال اسم الفريق الأول والثاني.");
         return;
       }
-      try {
-        await navigator.clipboard.writeText(target);
-        setStatus("تم نسخ الرابط إلى الحافظة.", "ok");
-      } catch (_) {
-        setStatus("تعذر النسخ التلقائي على هذا المتصفح.", "err");
+
+      const id = "match_" + Date.now();
+      const newMatch = { league, teamA, teamB, time, status, channel, streamUrl };
+
+      matchesData[id] = newMatch;
+      localStorage.setItem("live_match_pro_data", JSON.stringify(matchesData));
+
+      if (useFirebase && db) {
+        db.ref("matches/" + id).set(newMatch).catch(() => {});
       }
-    });
 
-    tabM3uBtn.addEventListener("click", () => switchTab("m3u"));
-    tabXtreamBtn.addEventListener("click", () => switchTab("xtream"));
-    loadM3uBtn.addEventListener("click", () => loadPlaylistFromUrl(playlistUrlInput.value.trim()));
-    loadXtreamBtn.addEventListener("click", handleLoadXtream);
-    groupSelect.addEventListener("change", renderChannels);
-    searchInput.addEventListener("input", renderChannels);
+      document.getElementById("teamAInput").value = "";
+      document.getElementById("teamBInput").value = "";
+      document.getElementById("streamInput").value = "";
 
-    useProxyCheckbox.addEventListener("change", () => {
-      saveConfig();
-      if (activeChannelUrl) playStream(activeChannelUrl, nowPlayingTitle.textContent || "إعادة تشغيل");
-    });
+      renderMatches();
+      renderAdminMatches();
+      alert("تمت إضافة المباراة بنجاح!");
+      switchTab("matches");
+    }
 
-    toggleSettingsBtn.addEventListener("click", () => {
-      settingsPanel.classList.toggle("hidden");
-    });
+    function deleteMatch(id) {
+      delete matchesData[id];
+      localStorage.setItem("live_match_pro_data", JSON.stringify(matchesData));
+      if (useFirebase && db) {
+        db.ref("matches/" + id).remove().catch(() => {});
+      }
+      renderMatches();
+      renderAdminMatches();
+    }
 
-    loadConfig();
+    function renderAdminMatches() {
+      const container = document.getElementById("adminMatchesList");
+      container.innerHTML = "";
+      Object.entries(matchesData).forEach(([id, m]) => {
+        const item = document.createElement("div");
+        item.className = "admin-match-item";
+        item.innerHTML = `
+          <div>
+            <strong>${escapeHtml(m.teamA)} × ${escapeHtml(m.teamB)}</strong>
+            <div style="font-size:0.75rem; color:#9CA3AF;">${escapeHtml(m.league)} • ${escapeHtml(m.time)}</div>
+          </div>
+          <button class="delete-btn" onclick="deleteMatch('${id}')">حذف</button>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    loadMatches();
   </script>
 </body>
 </html>
